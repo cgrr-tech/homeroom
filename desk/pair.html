@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pair your phone · Homeroom Desk</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0c0d; color: #e9ecea;
+         font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+  .card { text-align: center; max-width: 420px; padding: 40px 32px; }
+  h1 { font-size: 24px; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
+  p { color: #9aa29e; margin: 0 0 24px; }
+  #qr { display: inline-block; padding: 18px; background: #fff; border-radius: 20px; }
+  #qr img, #qr canvas { display: block; }
+  ol { text-align: left; color: #9aa29e; padding-left: 20px; margin: 28px 0 0; }
+  li { margin-bottom: 6px; }
+  b { color: #e9ecea; font-weight: 600; }
+  code { display: block; margin-top: 18px; font-size: 12px; color: #5f6763; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Pair your phone</h1>
+  <p>Scan with your phone's camera. Your phone and Mac need to be on the same Wi-Fi.</p>
+  <div id="qr"></div>
+  <ol>
+    <li>Open the link, then tap <b>Share → Add to Home Screen</b> so it opens full screen.</li>
+    <li>Prop your phone up sideways next to your laptop.</li>
+    <li>Set <b>Settings → Display → Auto-Lock</b> to Never while you work, or plug it in.</li>
+  </ol>
+  <code>{{LINK}}</code>
+</div>
+<script>
+  const link = '{{LINK}}';
+  if (link.startsWith('http')) {
+    new QRCode(document.getElementById('qr'), { text: link, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
+  } else {
+    // Opened as a file instead of through the Homeroom Desk helper, so there's no real link yet.
+    document.querySelector('.card').innerHTML = '<h1>Open this page from Homeroom</h1><p>This copy was opened as a file, so it has no link in it. Open Homeroom, then go to <b>http://127.0.0.1:47616/pair</b> in your browser to get the QR code.</p>';
+  }
+</script>
+</body>
+</html>

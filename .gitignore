@@ -1,0 +1,12 @@
+# Personal data: classes, contacts, grades, backups, phone pairing key, logs.
+# Without this folder Homeroom starts with its built-in example data.
+data/
+
+# Not part of Homeroom
+project-nomad/
+.claude/
+
+# System and Python clutter
+.DS_Store
+__pycache__/
+*.pyc

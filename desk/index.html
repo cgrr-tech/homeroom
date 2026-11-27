@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desk">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.json">
+<title>Homeroom Desk</title>
+<style>
+  :root {
+    --bg: #000;
+    --ink: #f2f4f3;
+    --dim: #8b938f;
+    --faint: #4a504d;
+    --line: rgba(255,255,255,.08);
+    --card: rgba(255,255,255,.035);
+    --accent: #3B7DD8;
+    --ok: #3fbf8f;
+    --warn: #ef8a5a;
+    --pad: max(18px, env(safe-area-inset-left));
+    --round: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden;
+    font: 15px/1.35 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+  /* slow color glow behind everything, tinted by what you're working on */
+  .glow { position: fixed; inset: -30%; pointer-events: none; z-index: 0; opacity: .55; transition: opacity 1.2s;
+    background:
+      radial-gradient(40% 35% at 30% 40%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%),
+      radial-gradient(35% 30% at 75% 65%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
+    filter: blur(40px); animation: drift 38s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translate(-4%, -3%) rotate(0deg); } to { transform: translate(5%, 4%) rotate(14deg); } }
+  .grain { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .5;
+    background: radial-gradient(120% 90% at 50% 50%, transparent 55%, #000 100%); }
+
+  .wrap { position: relative; z-index: 1; height: 100%; display: grid; gap: 14px;
+    padding: max(14px, env(safe-area-inset-top)) var(--pad) max(14px, env(safe-area-inset-bottom));
+    transition: transform 2s ease, filter .6s, opacity .6s; }
+  body.dim .wrap { filter: brightness(.38) saturate(.6); }
+  body.dim .glow { opacity: .12; }
+
+  /* ---------- portrait (stacked) ---------- */
+  .wrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .ring-zone { justify-self: center; }
+
+  /* ---------- landscape (propped sideways) ---------- */
+  @media (orientation: landscape) {
+    .wrap { grid-template-columns: minmax(0, 1.1fr) auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 26px; row-gap: 10px; }
+    .top { grid-column: 1 / -1; }
+    .hero { grid-column: 1; grid-row: 2; align-self: center; min-width: 0; }
+    .ring-zone { grid-column: 2; grid-row: 2 / 4; align-self: center; }
+    .due { grid-column: 3; grid-row: 2 / 4; min-height: 0; }
+    .stats { grid-column: 1; grid-row: 3; }
+    .date { margin-bottom: 10px; }
+    .stats .spark { display: none; }
+  }
+
+  .top { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 13px; letter-spacing: .02em; }
+  .top .brand { display: flex; align-items: center; gap: 8px; text-transform: uppercase; font-weight: 600; letter-spacing: .14em; font-size: 11px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); transition: background .4s, box-shadow .4s; }
+  .dot.off { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+  .top-actions { display: flex; gap: 6px; }
+  .chip-btn { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--dim); font-size: 12px; }
+  .chip-btn:active { transform: scale(.96); }
+
+  /* clock */
+  .clock { font-family: var(--round); font-weight: 250; font-variant-numeric: tabular-nums; line-height: .9;
+    font-size: clamp(76px, 25vw, 132px); letter-spacing: -.045em; display: flex; align-items: baseline; }
+  @media (orientation: landscape) { .clock { font-size: clamp(56px, min(12vw, 26vh), 150px); } }
+  .clock .sec { font-size: .28em; color: var(--faint); margin-left: .25em; letter-spacing: 0; font-weight: 400; width: 1.4em; }
+  .clock .colon { animation: blink 2s steps(1) infinite; color: var(--dim); }
+  @keyframes blink { 50% { opacity: .25; } }
+  .date { color: var(--dim); font-size: 15px; margin: 6px 0 16px 4px; }
+
+  /* now / next class */
+  .now { border-radius: 18px; padding: 13px 15px; background: var(--card); border: 1px solid var(--line); max-width: 460px; }
+  .now .lab { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; }
+  .now .lab b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .now .what { font-size: 18px; font-weight: 600; margin-top: 5px; display: flex; align-items: center; gap: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now .what i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  .now .where { color: var(--dim); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 3px; border-radius: 3px; background: var(--line); margin-top: 11px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; border-radius: 3px; transition: width 1s linear; }
+
+  /* focus ring */
+  .ring-zone { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .ring { position: relative; width: min(64vw, 270px, 30vh); aspect-ratio: 1; }
+  @media (orientation: landscape) { .ring { width: min(30vw, 100vh - 150px, 300px); } }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .ring .track { stroke: rgba(255,255,255,.07); }
+  .ring .prog { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .9s linear, stroke .6s;
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 70%, transparent)); }
+  .ring .ticks line { stroke: rgba(255,255,255,.14); }
+  .ring-in { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 18%; }
+  .mode { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .left { font-family: var(--round); font-variant-numeric: tabular-nums; font-weight: 300; font-size: clamp(40px, 13vw, 62px); letter-spacing: -.03em; line-height: 1.05; margin: 2px 0 4px; }
+  @media (orientation: landscape) { .left { font-size: clamp(34px, 6.6vw, 62px); } }
+  .target { font-size: 12.5px; color: var(--dim); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rounds { display: flex; gap: 5px; justify-content: center; margin-top: 8px; }
+  .rounds i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.15); }
+  .rounds i.on { background: var(--accent); }
+  .ctrls { display: flex; gap: 12px; align-items: center; }
+  .ctrl { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line); color: var(--dim); }
+  .ctrl.main { width: 60px; height: 60px; background: var(--ink); color: #000; border: 0; }
+  .ctrl:active { transform: scale(.94); }
+  .ctrl svg { width: 20px; height: 20px; }
+  .ctrl.main svg { width: 24px; height: 24px; }
+
+  /* due list */
+  .due { display: flex; flex-direction: column; min-height: 0; }
+  .due h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); display: flex; justify-content: space-between; }
+  .due h2 span { letter-spacing: .04em; text-transform: none; font-weight: 500; color: var(--faint); }
+  .list { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1; margin: 0 -6px; padding: 0 6px;
+    mask-image: linear-gradient(#000 calc(100% - 26px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+  .day { font-size: 12px; color: var(--faint); margin: 12px 0 4px 2px; font-weight: 600; }
+  .day:first-child { margin-top: 0; }
+  .day.hot { color: var(--warn); }
+  .item { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 14px; transition: background .2s, opacity .3s; }
+  .item.sel { background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+  .item.done { opacity: .38; }
+  .item.done .t { text-decoration: line-through; }
+  .chk { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 1.6px solid color-mix(in srgb, var(--c) 80%, #fff 0%); display: grid; place-items: center; transition: background .2s; }
+  .chk svg { width: 13px; height: 13px; opacity: 0; color: #000; }
+  .item.done .chk { background: var(--c); }
+  .item.done .chk svg { opacity: 1; }
+  .body { flex: 1; min-width: 0; }
+  .t { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m { font-size: 12px; color: var(--dim); display: flex; gap: 6px; }
+  .m b { color: var(--c); font-weight: 600; }
+  .empty { color: var(--faint); padding: 18px 4px; font-size: 14px; }
+
+  /* stats */
+  .stats { display: flex; gap: 8px; min-width: 0; }
+  .stat { min-width: 0; }
+  .stat { flex: 1; padding: 10px 13px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .stat .v { white-space: nowrap; font-family: var(--round); font-size: 21px; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .stat .k { font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+  .stat.wk { flex: 1.6; display: flex; align-items: center; gap: 12px; }
+  .stat .u { font-size: 13px; color: var(--dim); }
+  .spark { flex: 1; display: flex; align-items: flex-end; gap: 3px; height: 30px; }
+  .spark i { flex: 1; background: rgba(255,255,255,.14); border-radius: 2px; min-height: 2px; }
+  .spark i.today { background: var(--accent); }
+
+  .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0;
+    background: #1c1f1e; border: 1px solid var(--line); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 5; transition: .3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) { .glow, .clock .colon { animation: none; } .wrap { transition: none; } }
+</style>
+</head>
+<body>
+<div class="glow"></div><div class="grain"></div>
+
+<main class="wrap" id="wrap">
+  <header class="top">
+    <div class="brand"><span class="dot" id="dot"></span>Homeroom Desk</div>
+    <div class="top-actions">
+      <button class="chip-btn" id="dimBtn" aria-label="Dim the screen">Dim</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="clock" id="clock"></div>
+    <div class="date" id="date"></div>
+    <div class="now" id="now"></div>
+  </section>
+
+  <section class="ring-zone">
+    <div class="ring">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <g class="ticks" id="ticks"></g>
+        <circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="7"/>
+        <circle class="prog" id="prog" cx="100" cy="100" r="88" fill="none" stroke-width="7"/>
+      </svg>
+      <div class="ring-in">
+        <div class="mode" id="mode">Focus</div>
+        <div class="left" id="left">25:00</div>
+        <div class="target" id="target">Tap something due to focus on it</div>
+        <div class="rounds" id="rounds"></div>
+      </div>
+    </div>
+    <div class="ctrls">
+      <button class="ctrl" id="resetBtn" aria-label="Reset timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+      <button class="ctrl main" id="playBtn" aria-label="Start focus"></button>
+      <button class="ctrl" id="skipBtn" aria-label="Finish or skip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 7-10 7z"/><path d="M19 5v14"/></svg></button>
+    </div>
+  </section>
+
+  <section class="due">
+    <h2>Due soon <span id="dueCount"></span></h2>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const COLORS = { Green: '#1F8A70', Blue: '#3B7DD8', Violet: '#8A5CD1', Orange: '#E07A2F', Pink: '#D2558A', Gold: '#C9982F', Teal: '#2A9BB5', Red: '#CF4B42' };
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const LONG_DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const at = (d, hhmm) => { const [h, m] = (hhmm || '0:0').split(':').map(Number); const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+const fmtDur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad(m % 60)}m`; };
+const fmtTime = d => { let h = d.getHours(), m = d.getMinutes(); const ap = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return m ? `${h}:${pad(m)}${ap}` : `${h}${ap}`; };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+let data = null, rev = null, online = true;
+const course = id => data?.courses.find(c => c.id === id);
+const colorOf = c => COLORS[c?.color] || COLORS.Blue;
+const shortCode = c => (c?.code || '').replace(/-/g, ' ');
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400); }
+
+// ---------- data ----------
+async function load() {
+  try {
+    const r = await fetch('/api/desk', { cache: 'no-store' });
+    if (r.status === 403) { location.reload(); return; }
+    data = await r.json(); rev = data.rev; setOnline(true); renderAll();
+  } catch { setOnline(false); }
+}
+async function poll() {
+  try {
+    const r = await (await fetch('/api/rev', { cache: 'no-store' })).json();
+    setOnline(true);
+    if (r.rev !== rev) await load();
+  } catch { setOnline(false); }
+}
+function setOnline(v) { online = v; $('dot').classList.toggle('off', !v); $('dot').title = v ? 'Connected to Homeroom' : 'Can’t reach your Mac'; }
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json(); return j;
+}
+
+// ---------- schedule ----------
+function breakDay(d) {
+  const k = iso(d);
+  return (data?.events || []).some(e => e.date === k && !e.start && /break|no class|holiday/i.test(e.title));
+}
+function blocksFor(d) {
+  if (!data) return [];
+  const out = [];
+  if (!breakDay(d)) for (const c of data.courses) {
+    if ((c.days || []).includes(DAYS[d.getDay()]) && c.start && c.end)
+      out.push({ title: shortCode(c), sub: c.name, where: c.room, start: at(d, c.start), end: at(d, c.end), color: colorOf(c) });
+  }
+  for (const e of data.events) if (e.date === iso(d) && e.start) {
+    const c = course(e.courseId);
+    out.push({ title: e.title, sub: c ? shortCode(c) : '', where: e.location, start: at(d, e.start), end: e.end ? at(d, e.end) : new Date(at(d, e.start).getTime() + 3600e3), color: c ? colorOf(c) : '#8A5CD1' });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+function renderNow() {
+  const el = $('now'), now = new Date();
+  if (!data) { el.innerHTML = `<div class="lab">Connecting…</div>`; return; }
+  const today = blocksFor(now);
+  const cur = today.find(b => b.start <= now && now < b.end);
+  if (cur) {
+    const pct = (now - cur.start) / (cur.end - cur.start) * 100;
+    el.innerHTML = `<div class="lab">In class now <b>${fmtDur(cur.end - now)} left</b></div>
+      <div class="what"><i style="background:${cur.color}"></i>${esc(cur.title)}</div>
+      <div class="where">${esc([cur.sub, cur.where].filter(Boolean).join(' · '))}</div>
+      <div class="bar"><span style="width:${pct}%;background:${cur.color}"></span></div>`;
+    return;
+  }
+  let nxt = today.find(b => b.start > now), when = '';
+  if (nxt) when = `in ${fmtDur(nxt.start - now)}`;
+  else for (let i = 1; i <= 7 && !nxt; i++) {
+    const d = addDays(now, i); nxt = blocksFor(d)[0];
+    if (nxt) when = i === 1 ? `Tomorrow ${fmtTime(nxt.start)}` : `${DAYS[d.getDay()]} ${fmtTime(nxt.start)}`;
+  }
+  if (!nxt) { el.innerHTML = `<div class="lab">Up next</div><div class="what">Nothing scheduled this week</div><div class="where">Enjoy the quiet.</div>`; return; }
+  const soon = nxt.start - now < 15 * 60e3;
+  el.innerHTML = `<div class="lab">${today.length && today.every(b => b.end <= now) ? 'Done for today · next' : 'Up next'} <b style="${soon ? 'color:var(--warn)' : ''}">${when}</b></div>
+    <div class="what"><i style="background:${nxt.color}"></i>${esc(nxt.title)}</div>
+    <div class="where">${esc([nxt.sub, fmtTime(nxt.start), nxt.where].filter(Boolean).join(' · '))}</div>`;
+}
+
+// ---------- clock ----------
+function renderClock() {
+  const d = new Date();
+  let h = d.getHours() % 12 || 12;
+  $('clock').innerHTML = `${h}<span class="colon">:</span>${pad(d.getMinutes())}<span class="sec">${pad(d.getSeconds())}</span>`;
+  $('date').textContent = `${LONG_DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+// ---------- due list ----------
+let selected = store.get('desk-target', null); // assignment id
+function dayLabel(k) {
+  const t = iso(new Date()), tm = iso(addDays(new Date(), 1));
+  if (k < t) return 'Overdue';
+  if (k === t) return 'Today';
+  if (k === tm) return 'Tomorrow';
+  const d = new Date(k + 'T12:00');
+  const diff = Math.round((d - new Date(t + 'T12:00')) / 864e5);
+  return diff < 7 ? LONG_DAYS[d.getDay()] : `${DAYS[d.getDay()]} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+}
+function renderDue() {
+  const el = $('list');
+  if (!data) { el.innerHTML = ''; return; }
+  const items = [...data.work].sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.done - b.done);
+  const open = items.filter(a => !a.done).length;
+  $('dueCount').textContent = open ? `${open} in 3 weeks` : '';
+  if (!items.length) { el.innerHTML = `<div class="empty">Nothing due in the next three weeks.</div>`; return; }
+  let html = '', last = '';
+  const t = iso(new Date());
+  for (const a of items) {
+    const label = a.due < t ? 'Overdue' : dayLabel(a.due);
+    if (label !== last) { html += `<div class="day ${label === 'Overdue' || label === 'Today' ? 'hot' : ''}">${label}</div>`; last = label; }
+    const c = course(a.courseId);
+    html += `<div class="item ${a.done ? 'done' : ''} ${selected === a.id ? 'sel' : ''}" data-id="${a.id}" style="--c:${colorOf(c)}">
+      <button class="chk" data-check="${a.id}" aria-label="${a.done ? 'Mark not done' : 'Mark done'}: ${esc(a.title)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <div class="body"><div class="t">${esc(a.title)}</div><div class="m"><b>${esc(shortCode(c))}</b>${a.type ? `<span>${esc(a.type)}</span>` : ''}</div></div>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+$('list').addEventListener('click', async e => {
+  const chk = e.target.closest('[data-check]');
+  if (chk) {
+    const a = data.work.find(x => x.id === chk.dataset.check); if (!a) return;
+    a.done = !a.done; renderDue();
+    try { const r = await post('/api/done', { id: a.id, done: a.done }); rev = r.rev; toast(a.done ? 'Checked off in Homeroom' : 'Marked not done'); if (a.done && selected === a.id) setTarget(null); }
+    catch { a.done = !a.done; renderDue(); toast('Couldn’t reach your Mac'); }
+    return;
+  }
+  const row = e.target.closest('.item');
+  if (row) setTarget(selected === row.dataset.id ? null : row.dataset.id);
+});
+function setTarget(id) { selected = id; store.set('desk-target', id); renderDue(); renderFocus(); }
+
+// ---------- focus timer ----------
+const fp = () => ({ focus: 25, short: 5, long: 15, every: 4, ...(data?.focusPrefs || {}) });
+const modeSecs = m => Math.round(fp()[m] * 60);
+let fx = store.get('desk-fx', null) || { mode: 'focus', running: false, endAt: 0, left: 25 * 60, total: 25 * 60, round: 0, startedAt: 0 };
+const saveFx = () => store.set('desk-fx', fx);
+const secsLeft = () => fx.running ? Math.max(0, Math.round((fx.endAt - Date.now()) / 1000)) : fx.left;
+const LABELS = { focus: 'Focus', short: 'Short break', long: 'Long break' };
+const CIRC = 2 * Math.PI * 88;
+$('prog').style.strokeDasharray = CIRC;
+$('ticks').innerHTML = Array.from({ length: 60 }, (_, i) => { const a = i / 60 * 2 * Math.PI, r1 = i % 5 ? 97 : 95, r2 = 100; return `<line x1="${100 + r1 * Math.cos(a)}" y1="${100 + r1 * Math.sin(a)}" x2="${100 + r2 * Math.cos(a)}" y2="${100 + r2 * Math.sin(a)}" stroke-width="${i % 5 ? .6 : 1.2}"/>`; }).join('');
+
+function accent() {
+  if (fx.mode !== 'focus') return '#3fbf8f';
+  const a = data?.work.find(x => x.id === selected);
+  return a ? colorOf(course(a.courseId)) : '#5B8DEF';
+}
+function setMode(m, run = false) {
+  fx.mode = m; fx.total = modeSecs(m); fx.left = fx.total; fx.running = run;
+  fx.endAt = run ? Date.now() + fx.total * 1000 : 0; fx.startedAt = run ? Date.now() : 0; saveFx(); renderFocus();
+}
+async function logFocus(secs) {
+  const minutes = Math.round(secs / 60);
+  if (minutes < 1) return;
+  const a = data?.work.find(x => x.id === selected);
+  try { const r = await post('/api/focus', { minutes, courseId: a?.courseId || '', workId: a?.id || '' }); rev = r.rev; data.focus.push({ date: iso(new Date()), minutes, courseId: a?.courseId || '' }); renderStats(); toast(`Logged ${minutes} min to Homeroom`); }
+  catch { toast('Couldn’t log that session. Is your Mac awake?'); }
+}
+function chime() {
+  try {
+    const ctx = chime.ctx || (chime.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    [0, .22, .44].forEach((t, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = [660, 880, 990][i]; o.type = 'sine';
+      g.gain.setValueAtTime(0, ctx.currentTime + t); g.gain.linearRampToValueAtTime(.18, ctx.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .6);
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .7); });
+  } catch {}
+}
+function finish(early = false) {
+  const wasFocus = fx.mode === 'focus';
+  if (wasFocus) {
+    const secs = early ? fx.total - secsLeft() : fx.total;
+    if (!early || secs >= 300) { fx.round++; logFocus(secs); }
+    else if (early) toast('Under 5 minutes, so it wasn’t logged');
+  }
+  if (!early) chime();
+  const next = wasFocus ? (fx.round && fx.round % fp().every === 0 ? 'long' : 'short') : 'focus';
+  setMode(next, wasFocus && !early);
+}
+function renderFocus() {
+  const s = secsLeft(), col = accent();
+  document.documentElement.style.setProperty('--accent', col);
+  $('mode').textContent = LABELS[fx.mode] + (fx.running ? '' : s < fx.total ? ' · paused' : '');
+  $('left').textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  $('prog').style.strokeDashoffset = CIRC * (1 - s / fx.total);
+  const a = data?.work.find(x => x.id === selected);
+  $('target').textContent = fx.mode !== 'focus' ? 'Stand up, stretch, drink water' : a ? `${shortCode(course(a.courseId))} · ${a.title}` : 'Tap something due to focus on it';
+  const every = fp().every, done = fx.round % every;
+  $('rounds').innerHTML = Array.from({ length: every }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('');
+  $('playBtn').innerHTML = fx.running
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+  $('playBtn').setAttribute('aria-label', fx.running ? 'Pause' : 'Start');
+  document.title = fx.running ? `${$('left').textContent} · ${LABELS[fx.mode]}` : 'Homeroom Desk';
+}
+$('playBtn').onclick = () => {
+  // unlock audio on the first tap so the end-of-session chime can play
+  if (!chime.ctx) try { chime.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+  if (fx.running) { fx.left = secsLeft(); fx.running = false; fx.endAt = 0; }
+  else { fx.running = true; fx.endAt = Date.now() + fx.left * 1000; if (!fx.startedAt) fx.startedAt = Date.now(); keepAwake(); }
+  saveFx(); renderFocus();
+};
+$('resetBtn').onclick = () => setMode(fx.mode);
+$('skipBtn').onclick = () => finish(true);
+
+// ---------- stats ----------
+function renderStats() {
+  if (!data) return;
+  const byDay = {}; for (const f of data.focus) byDay[f.date] = (byDay[f.date] || 0) + (+f.minutes || 0);
+  const now = new Date(), t = iso(now);
+  const week = Array.from({ length: 7 }, (_, i) => iso(addDays(now, i - 6)));
+  const weekMin = week.reduce((n, k) => n + (byDay[k] || 0), 0);
+  let streak = 0; for (let i = byDay[t] ? 0 : 1; byDay[iso(addDays(now, -i))]; i++) streak++;
+  const max = Math.max(30, ...week.map(k => byDay[k] || 0));
+  $('stats').innerHTML = `
+    <div class="stat"><div class="v">${fmtDur((byDay[t] || 0) * 60000)}</div><div class="k">Today</div></div>
+    <div class="stat wk"><div><div class="v">${fmtDur(weekMin * 60000)}</div><div class="k">This week</div></div><div class="spark">${week.map(k => `<i class="${k === t ? 'today' : ''}" style="height:${Math.max(8, (byDay[k] || 0) / max * 100)}%"></i>`).join('')}</div></div>
+    <div class="stat"><div class="v">${streak}<span class="u"> day${streak === 1 ? '' : 's'}</span></div><div class="k">Streak</div></div>`;
+}
+
+// ---------- screen ----------
+let wake = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); poll(); tick(); } });
+let dim = store.get('desk-dim', false);
+const applyDim = () => { document.body.classList.toggle('dim', dim); $('dimBtn').textContent = dim ? 'Brighten' : 'Dim'; };
+$('dimBtn').onclick = () => { dim = !dim; store.set('desk-dim', dim); applyDim(); };
+applyDim();
+// nudge the layout a few pixels each minute so nothing burns into an OLED screen
+function shift() { const x = Math.round(Math.sin(Date.now() / 6e5) * 4), y = Math.round(Math.cos(Date.now() / 4.5e5) * 4); $('wrap').style.transform = `translate(${x}px, ${y}px)`; }
+
+function renderAll() { renderNow(); renderDue(); renderFocus(); renderStats(); }
+let lastMin = -1;
+function tick() {
+  renderClock();
+  if (fx.running && secsLeft() <= 0) finish(false);
+  renderFocus();
+  const m = new Date().getMinutes();
+  if (m !== lastMin) { lastMin = m; renderNow(); shift(); if (new Date().getHours() === 0 && m === 0) load(); }
+}
+// keep the countdown in sync with the clock's second
+(function loop() { tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); })();
+setInterval(poll, 5000);
+renderAll(); load(); keepAwake();
+</script>
+</body>
+</html>

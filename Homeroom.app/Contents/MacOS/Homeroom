@@ -1,0 +1,38 @@
+#!/bin/bash
+# Starts Homeroom's local helper (if it isn't running) and opens the app window.
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+APP="$(cd "$(dirname "$0")/../.." && pwd -P)"
+DIR="$(dirname "$APP")"
+PORT=47615
+URL="http://127.0.0.1:$PORT/"
+
+mkdir -p "$DIR/data"
+if ! curl -fs -o /dev/null "${URL}api/ping"; then
+  nohup python3 "$DIR/server.py" >> "$DIR/data/helper.log" 2>&1 &
+  disown
+  for i in $(seq 1 60); do
+    curl -fs -o /dev/null "${URL}api/ping" && break
+    sleep 0.1
+  done
+fi
+
+if ! curl -fs -o /dev/null "${URL}api/ping"; then
+  osascript -e 'display alert "Homeroom couldn’t start" message "Python 3 is needed to run Homeroom. Check data/helper.log in the Homeroom folder for details."'
+  exit 1
+fi
+
+# Start the phone display helper (Homeroom Desk) if it isn't already running.
+if ! curl -fs -o /dev/null -w '' "http://127.0.0.1:47616/manifest.json"; then
+  nohup python3 "$DIR/phone.py" >> "$DIR/data/helper.log" 2>&1 &
+  disown
+fi
+
+# Start the menu bar countdown if it isn't already running.
+pgrep -qf "HomeroomBar.app/Contents/MacOS/HomeroomBar" || open -g "$DIR/HomeroomBar.app"
+
+# Open as its own app window in Chrome when available, otherwise the default browser.
+if [ -d "/Applications/Google Chrome.app" ]; then
+  open -na "Google Chrome" --args --app="$URL"
+else
+  open "$URL"
+fi
