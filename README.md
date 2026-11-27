@@ -8,7 +8,7 @@ Homeroom runs entirely on your Mac. There's no account and no cloud, and nothing
 
 ## Why I built it
 
-As a peer mentor in my university's Allied Health Sciences Club, the questions I hear most are about staying organized. Students lose track of due dates, forget which professor they promised to email, and miss chances to reach out to advisors and clinics. Homeroom gives undergraduates one calm place to keep all of that.
+As a college student, I know how easy it is to lose track of due dates, forget which professor you promised to email, and miss chances to reach out to advisors and mentors. Homeroom gives students one calm place to keep all of that.
 
 ## What's inside
 
