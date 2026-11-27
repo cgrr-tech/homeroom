@@ -166,8 +166,21 @@ function load() {
   } catch (e) { /* storage unavailable */ }
   return sampleData();
 }
+// IDs end up inside HTML attributes, so a restored or edited data file may only use plain ID characters.
+const safeId = v => (typeof v === 'string' || typeof v === 'number') ? String(v).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) : '';
+function cleanIds(rec) {
+  if (!rec || typeof rec !== 'object') return;
+  Object.keys(rec).forEach(k => {
+    if (k === 'id' || /Id$/.test(k)) rec[k] = safeId(rec[k]);
+    else if (/Ids$/.test(k) && Array.isArray(rec[k])) rec[k] = rec[k].map(safeId);
+  });
+}
 function normalize(s) {
-  ['contacts', 'courses', 'assignments', 'touches', 'deals', 'tasks', 'events', 'files', 'focus'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  ['contacts', 'courses', 'assignments', 'touches', 'deals', 'tasks', 'events', 'files', 'focus'].forEach(k => {
+    if (!Array.isArray(s[k])) s[k] = [];
+    s[k] = s[k].filter(r => r && typeof r === 'object' && !Array.isArray(r));
+    s[k].forEach(cleanIds);
+  });
   if (!s.prefs || typeof s.prefs !== 'object') s.prefs = { hideGrades: false };
   return s;
 }
@@ -1009,7 +1022,7 @@ function chooseCover(id) {
 }
 async function coverPhoto(id) {
   const c = courseById(id);
-  if (!SERVER) { toast('Open Homeroom from the Desktop app to use pictures'); return; }
+  if (!SERVER) { needsHelper('Using pictures', 'use pictures'); return; }
   try {
     const old = coverOf(c).startsWith('image:') ? coverOf(c).slice(6) : '';
     const r = await api('/api/cover', { courseId: id, replace: old });
@@ -1246,6 +1259,9 @@ function toggleWork(id, btn) {
 
 /* ============ Local helper (files + saving to the Homeroom folder) ============ */
 const SERVER = window.HOMEROOM || null;
+// The downloadable Mac app runs Homeroom on its own, without the local helper.
+const MAC_APP = !SERVER && window.HOMEROOM_APP === 'mac';
+const needsHelper = (what, todo) => toast(MAC_APP ? `${what} isn't available in the downloadable Homeroom app` : `Open Homeroom from the Desktop app to ${todo}`);
 async function api(path, body) {
   const r = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
@@ -1267,12 +1283,12 @@ function fmtSize(n) {
 }
 
 async function openPath(path, reveal = false) {
-  if (!SERVER) { toast('Open Homeroom from the Desktop app to open files'); return; }
+  if (!SERVER) { needsHelper('Opening files', 'open files'); return; }
   try { await api(reveal ? '/api/reveal' : '/api/open', { path }); }
   catch (e) { toast(e.message); }
 }
 async function linkPath(kind, courseId) {
-  if (!SERVER) { toast('Open Homeroom from the Desktop app to link files'); return; }
+  if (!SERVER) { needsHelper('Linking files', 'link files'); return; }
   try {
     const r = await api('/api/pick', { kind });
     if (r.cancelled) return;
@@ -1298,7 +1314,7 @@ async function browse(fileId, path) {
 }
 function filesSection(courseId) {
   const files = state.files.filter(f => f.courseId === courseId);
-  if (!SERVER) return `<div class="helper-note">${icon('folder')}<span>Link folders and files (like exam study guides) when you open Homeroom from the <b>Homeroom app</b> on your Desktop.</span></div>`;
+  if (!SERVER) return MAC_APP ? '' : `<div class="helper-note">${icon('folder')}<span>Link folders and files (like exam study guides) when you open Homeroom from the <b>Homeroom app</b> on your Desktop.</span></div>`;
   const row = f => {
     const at = ui.browse[f.id];
     const list = at ? listings.get(at) : null;
@@ -2185,7 +2201,7 @@ function renderSettings() {
 
     <section class="panel" style="--i:2">
       <div class="panel-head"><h2>Your data</h2></div>
-      <p class="set-note">${SERVER ? 'Homeroom saves to the data folder inside your Homeroom folder on this Mac and keeps a copy of each day in data/backups.' : 'Saved in this browser only. Back up to keep a copy.'}</p>
+      <p class="set-note">${SERVER ? 'Homeroom saves to the data folder inside your Homeroom folder on this Mac and keeps a copy of each day in data/backups.' : (MAC_APP ? 'Saved on this Mac, inside the Homeroom app. Back up to keep a copy somewhere else.' : 'Saved in this browser only. Back up to keep a copy.')}</p>
       <div class="set-row">
         <span class="set-text"><b>Back up</b><small>Download everything as one file.</small></span>
         <button class="btn sm" data-act="export">${icon('download')}Back up data</button>
@@ -2364,7 +2380,7 @@ document.addEventListener('click', e => {
         onYes: () => { state = blankData(); save(); render(true); toast('Ready for your own people'); } });
       break;
     case 'reset':
-      confirmModal({ title: 'Reset Homeroom?', body: 'Choose what to start over with. This replaces everything saved in this browser. Back up first if you want a copy.', yes: 'Start empty', danger: true,
+      confirmModal({ title: 'Reset Homeroom?', body: 'Choose what to start over with. This replaces everything saved in Homeroom. Back up first if you want a copy.', yes: 'Start empty', danger: true,
         onYes: () => { state = blankData(); save(); closeDrawer(); go('dashboard'); toast('Homeroom is empty'); } });
       {
         const foot = $('#modal .modal-foot');

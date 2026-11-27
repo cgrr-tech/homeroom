@@ -36,18 +36,28 @@ Grades never appear on the Dashboard, and **Hide grades** in the sidebar blurs t
   </tr>
 </table>
 
-## Try the demo
+## Download for Mac
 
-**[Download homeroom.html](https://github.com/cgrr-tech/homeroom/releases/latest/download/homeroom.html)** and double-click it. It's one file that opens in any browser on Mac, Windows or Linux. It never connects to the internet or to any server: everything you add is saved in that browser only. Linking files from your computer isn't available in the demo.
+**[Download Homeroom for Mac](https://github.com/cgrr-tech/homeroom/releases/latest/download/Homeroom-mac.zip)** (macOS 12 or later, Apple silicon and Intel).
 
-To rebuild it after changing the app, run `python3 tools/build_demo.py`.
+1. Open the downloaded zip, then drag **Homeroom** into your Applications folder.
+2. Double-click it. Homeroom is not from the App Store, so the first time macOS says it can't verify the developer. Click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Homeroom.
+3. Homeroom opens with example data. Click **Clear examples** when you're ready to add your own.
 
-## Install the full app
+The downloadable app is self-contained: no Python, no server, and nothing to install. It runs in the macOS App Sandbox, keeps everything on your Mac, and never sends anything anywhere. **Back up data** and **Restore backup** in Settings save and load a copy. Linking files from your Mac, class cover pictures and the phone display need the full install below.
 
-You need a Mac with Python 3 (it comes with Apple's command line tools). Google Chrome is optional; it lets Homeroom open in its own window.
+To check your download matches the release, compare its SHA-256 with the one listed on the [release page](https://github.com/cgrr-tech/homeroom/releases/latest):
+
+```bash
+shasum -a 256 ~/Downloads/Homeroom-mac.zip
+```
+
+## Install the full version (from source)
+
+This adds linked files, cover pictures and the phone display. You need a Mac with Python 3 (it comes with Apple's command line tools). Google Chrome is optional; it lets Homeroom open in its own window.
 
 1. Download this repo: **Code → Download ZIP**, then unzip it.
-2. Double-click **Homeroom.app** in the folder. The first time, macOS may warn you about an app from the internet: right-click it, choose **Open**, then **Open** again.
+2. Double-click **Homeroom.app** in the folder, then allow it in **System Settings → Privacy & Security** the same way.
 3. Homeroom opens with example data. Click **Clear examples** when you're ready to add your own.
 
 Or start it from Terminal inside the folder:
@@ -64,14 +74,21 @@ Everything is saved to `data/homeroom.json` inside the Homeroom folder, with a d
 
 ## Phone display (Homeroom Desk)
 
-Homeroom Desk starts along with Homeroom. On your Mac, open http://127.0.0.1:47616/pair and scan the QR code with your phone on the same Wi-Fi, then use **Share → Add to Home Screen**. It never shows grades, notes or emails. Delete `data/phone-key.txt` to unpair every phone.
+Homeroom Desk is off until you turn it on, so nothing listens on your network unless you use it. To set it up, run `python3 phone.py` inside the Homeroom folder, open http://127.0.0.1:47616/pair on your Mac, and scan the QR code with your phone on the same Wi-Fi. Then use **Share → Add to Home Screen**. After that it starts with Homeroom. It never shows grades, notes or emails. Delete `data/phone-key.txt` to unpair every phone and turn it off.
+
+Homeroom Desk talks to your phone over plain HTTP on your local network, so only use it on a network you trust, like your home Wi-Fi.
 
 ## How it's built
 
 - `app/`: the Homeroom app, in plain HTML, CSS and JavaScript with no frameworks
 - `server.py`: a small local server, using only Python's standard library, that saves your data and opens linked files. It only answers on `127.0.0.1`.
 - `phone.py` and `desk/`: the Homeroom Desk phone display
+- `macapp/main.swift` and `tools/build_mac.sh`: the downloadable Mac app. Run `bash tools/build_mac.sh` to build it into `dist/`.
 - `menubar/main.swift`: the source for `HomeroomBar.app`, a menu bar countdown to today's classes
 - `tools/homeroom.py`: a command-line tool for reading and safely updating Homeroom's data
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how Homeroom protects your data and how to report a problem privately.
 
 Built with [Claude Code](https://claude.com/claude-code).

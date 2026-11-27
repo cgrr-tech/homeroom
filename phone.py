@@ -8,8 +8,11 @@ make are: check off an assignment and log a finished focus session.
 A phone needs the pairing key (in the QR code at http://127.0.0.1:47616/pair on this Mac)
 before it can see anything. Delete data/phone-key.txt to unpair every phone.
 """
+import base64
+import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -29,6 +32,17 @@ BACKUP_DIR = os.path.join(DATA_DIR, "backups")
 KEY_FILE = os.path.join(DATA_DIR, "phone-key.txt")
 COOKIE = "homeroom_desk"
 lock = threading.Lock()
+
+
+def csp_for(html):
+    """Allow only this page's own inline scripts (by hash), the pinned QR library and same-origin requests."""
+    hashes = []
+    for body in re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S):
+        digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+        hashes.append(f"'sha256-{digest}'")
+    return ("default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com " + " ".join(hashes) +
+            "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; "
+            "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 def load_key():
@@ -134,6 +148,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        if ctype.startswith("text/html") and isinstance(body, bytes):
+            self.send_header("Content-Security-Policy", csp_for(body.decode("utf-8", "replace")))
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
@@ -164,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/":
             if "k" in params:
-                if not secrets.compare_digest(params["k"], KEY):
+                if not params["k"].isascii() or not secrets.compare_digest(params["k"], KEY):
                     return self.send(403, "That pairing link is old. Scan the QR code again.", "text/plain")
                 # Remember this phone, then drop the key from the address bar.
                 return self.send(302, "", "text/plain", {
@@ -196,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "Not paired"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 10000:
+            if n < 0 or n > 10000:
                 raise ValueError
             req = json.loads(self.rfile.read(n) or b"{}")
         except Exception:

@@ -21,8 +21,10 @@ if ! curl -fs -o /dev/null "${URL}api/ping"; then
   exit 1
 fi
 
-# Start the phone display helper (Homeroom Desk) if it isn't already running.
-if ! curl -fs -o /dev/null -w '' "http://127.0.0.1:47616/manifest.json"; then
+# Start the phone display helper (Homeroom Desk) only if a phone has been paired before,
+# so nothing listens on the Wi-Fi network for people who don't use it.
+# To pair the first time, run: python3 phone.py
+if [ -s "$DIR/data/phone-key.txt" ] && ! curl -fs -o /dev/null -w '' "http://127.0.0.1:47616/manifest.json"; then
   nohup python3 "$DIR/phone.py" >> "$DIR/data/helper.log" 2>&1 &
   disown
 fi

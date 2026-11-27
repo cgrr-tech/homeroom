@@ -11,5 +11,5 @@ project-nomad/
 __pycache__/
 *.pyc
 
-# Built demo file (published as a GitHub release download)
+# Built Mac app (published as a GitHub release download)
 dist/

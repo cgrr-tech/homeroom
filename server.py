@@ -29,6 +29,23 @@ HOME = os.path.realpath(os.path.expanduser("~"))
 TOKEN = secrets.token_urlsafe(24)
 IDLE_EXIT_SECONDS = 12 * 3600
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+NONCE = secrets.token_urlsafe(16)
+# The page may only run Homeroom's own script, talk to this helper, and never be framed by another site.
+CSP = ("default-src 'self'; script-src 'self' 'nonce-" + NONCE + "'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; "
+       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# "Open" shows documents and folders; it never launches programs or scripts.
+RUNNABLE = (".app", ".command", ".tool", ".sh", ".zsh", ".bash", ".csh", ".py", ".pl", ".rb", ".js",
+            ".jar", ".terminal", ".workflow", ".action", ".scpt", ".scptd", ".applescript", ".pkg", ".mpkg",
+            ".dmg", ".prefpane", ".kext", ".plugin", ".bundle", ".dylib", ".webloc", ".inetloc", ".fileloc",
+            ".url", ".shortcut", ".osax", ".service", ".saver", ".qlgenerator", ".mdimporter", ".xpc")
+
+
+def runnable(path):
+    """True for anything that would run code when opened."""
+    if path.lower().rstrip("/").endswith(RUNNABLE):
+        return True
+    return os.path.isfile(path) and os.access(path, os.X_OK)
 
 last_hit = time.time()
 write_lock = threading.Lock()
@@ -129,7 +146,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 20 * 1024 * 1024:
+        if n < 0 or n > 20 * 1024 * 1024:
             raise ValueError("too large")
         return json.loads(self.rfile.read(n) or b"{}")
 
@@ -170,10 +187,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, {"rev": current_rev()})
             return self.send_json(404, {"error": "Unknown"})
         if path in ("/", "/index.html"):
+            boot = json.dumps({"token": TOKEN, "home": HOME}).replace("<", "\\u003c")
             with open(os.path.join(APP_DIR, "index.html"), encoding="utf-8") as f:
                 html = f.read().replace(
                     "<!--HOMEROOM-->",
-                    f'<script>window.HOMEROOM={{"token":"{TOKEN}","home":{json.dumps(HOME)}}};</script>',
+                    f'<script nonce="{NONCE}">window.HOMEROOM={boot};</script>',
                 )
             body = html.encode()
             self.send_response(200)
@@ -187,7 +205,18 @@ class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
         if not self.path.startswith(("/api/", "/covers/")):
             self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         super().end_headers()
+
+    def list_directory(self, path):
+        # No folder listings of the app's own files.
+        self.send_error(404)
+        return None
 
     def do_POST(self):
         global last_hit
@@ -222,7 +251,11 @@ class Handler(SimpleHTTPRequestHandler):
             real = inside_home(req.get("path"))
             if not real or not os.path.exists(real):
                 return self.send_json(404, {"error": "That file or folder isn't there anymore"})
-            args = ["open", "-R", real] if path == "/api/reveal" else ["open", real]
+            if path == "/api/open" and runnable(real):
+                # Show it in Finder instead of running it.
+                subprocess.Popen(["open", "-R", real])
+                return self.send_json(200, {"ok": True, "revealed": True})
+            args =["open", "-R", real] if path == "/api/reveal" else ["open", real]
             subprocess.Popen(args)
             return self.send_json(200, {"ok": True})
 
