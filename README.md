@@ -90,5 +90,3 @@ Homeroom Desk talks to your phone over plain HTTP on your local network, so only
 ## Security
 
 See [SECURITY.md](SECURITY.md) for how Homeroom protects your data and how to report a problem privately.
-
-Built with [Claude Code](https://claude.com/claude-code).
