@@ -36,7 +36,13 @@ Grades never appear on the Dashboard, and **Hide grades** in the sidebar blurs t
   </tr>
 </table>
 
-## Try it
+## Try the demo
+
+**[Download homeroom.html](https://github.com/cgrr-tech/homeroom/releases/latest/download/homeroom.html)** and double-click it. It's one file that opens in any browser on Mac, Windows or Linux. It never connects to the internet or to any server: everything you add is saved in that browser only. Linking files from your computer isn't available in the demo.
+
+To rebuild it after changing the app, run `python3 tools/build_demo.py`.
+
+## Install the full app
 
 You need a Mac with Python 3 (it comes with Apple's command line tools). Google Chrome is optional; it lets Homeroom open in its own window.
 

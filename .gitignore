@@ -10,3 +10,6 @@ project-nomad/
 .DS_Store
 __pycache__/
 *.pyc
+
+# Built demo file (published as a GitHub release download)
+dist/
